@@ -20,13 +20,13 @@ const TOWERS = {
   roller: { name: 'Roller', gun: 'Quake drum', cost: 130, size: 1.4, sq: 2, tag: 'Hits everything close. Stuns.', top: 'Earthquake: wider, and it even stops a boss for a moment',
     lv: [{ dmg: 60, rate: .55, r: 4.3, stun: .35 }, { dmg: 98, rate: .6, r: 4.8, stun: .45 }, { dmg: 152, rate: .68, r: 5.3, stun: .6 }, { dmg: 250, rate: .8, r: 6.5, stun: .8, boss: .28 }], up: [115, 230, 760] },
   dump: { name: 'Quad Dump', gun: 'Hot mix mortar', cost: 190, size: 2.1, sq: 4, tag: 'Huge blast, far reach, slow. Sets fires.', top: 'Cluster load: every shell bursts into six more',
-    lv: [{ dmg: 125, rate: .28, r: 12, splash: 2.7, min: 3 }, { dmg: 195, rate: .31, r: 13, splash: 3, min: 3 }, { dmg: 285, rate: .36, r: 14.5, splash: 3.4, min: 3 }, { dmg: 360, rate: .4, r: 16, splash: 3.7, min: 3, bits: 6 }], up: [170, 330, 980] },
+    lv: [{ dmg: 170, rate: .28, r: 12, splash: 2.8, min: 3 }, { dmg: 265, rate: .31, r: 13, splash: 3.1, min: 3 }, { dmg: 390, rate: .36, r: 14.5, splash: 3.5, min: 3 }, { dmg: 490, rate: .4, r: 16, splash: 3.8, min: 3, bits: 6 }], up: [170, 330, 980] },
   grader: { name: 'Grader', gun: 'Arc coil', cost: 180, size: 1.8, sq: 3, tag: 'Lightning jumps from truck to truck.', top: 'Thunderhead: twelve jumps, and they stall',
     lv: [{ dmg: 36, rate: .95, r: 6.8, jumps: 3 }, { dmg: 50, rate: 1.05, r: 7.3, jumps: 4 }, { dmg: 68, rate: 1.15, r: 7.9, jumps: 6 }, { dmg: 92, rate: 1.35, r: 8.8, jumps: 12, stun: .22 }], up: [160, 320, 900] },
   telehandler: { name: 'Telehandler', gun: 'Railgun', cost: 240, size: 1.6, sq: 3, tag: 'One shot through the whole line.', top: 'Heavy rail: every hit explodes',
     lv: [{ dmg: 210, rate: .3, r: 13 }, { dmg: 330, rate: .33, r: 14 }, { dmg: 520, rate: .37, r: 15.5 }, { dmg: 800, rate: .44, r: 18, blast: 1.8 }], up: [210, 400, 1200] },
   flamer: { name: 'Paver', gun: 'Flamethrower', model: 'paver', cost: 160, size: 1.55, sq: 3, tag: 'Short reach. Burns everything in front of it.', top: 'Blue flame: longer, wider and twice as hot',
-    lv: [{ dmg: 86, rate: 0, r: 5.2, cone: .4 }, { dmg: 140, rate: 0, r: 5.7, cone: .46 }, { dmg: 221, rate: 0, r: 6.3, cone: .52 }, { dmg: 430, rate: 0, r: 7.4, cone: .62 }], up: [140, 280, 820] },
+    lv: [{ dmg: 105, rate: 0, r: 5.9, cone: .42 }, { dmg: 170, rate: 0, r: 6.4, cone: .48 }, { dmg: 270, rate: 0, r: 7, cone: .54 }, { dmg: 520, rate: 0, r: 8.1, cone: .64 }], up: [140, 280, 820] },
   saw: { name: 'Milling Machine', gun: 'Saw launcher', model: 'mill', cost: 240, size: 2, sq: 4, tag: 'The blade rides up the road and cuts the whole line.', top: 'Triple saw: three blades in a row',
     lv: [{ dmg: 84, rate: .3, r: 9, n: 1, hits: 7 }, { dmg: 128, rate: .34, r: 9.7, n: 1, hits: 9 }, { dmg: 178, rate: .38, r: 10.5, n: 2, hits: 10 }, { dmg: 270, rate: .42, r: 12, n: 3, hits: 14 }], up: [190, 360, 1050] },
 };
@@ -203,11 +203,13 @@ const street = (pts, R) => {           // corner points -> even points along str
 for (const L of LEVELS) if (L.corner) L.roads = L.roads.map((r) => street(r, L.corner));
 
 // what a win is worth. Every retry of a lost wave costs one star, but a win is always worth one
+const SUPER = { 5: 1.3, 7: 1.8, 8: 1.65 };              // and once more on top for a Superintendent: the jobs a full garage found too easy
+const OVER = [1.15, 1.004];                            // overtime: every wave this much tougher than the one before, and that much more every time
 const stars = (lives, full, again) => max(1, (lives >= full * .9 ? 3 : lives >= full * .5 ? 2 : 1) - (again || 0));
 
 class Game {
   constructor(levelIndex, emit, seed, tough, perk) {                  // perk = what the garage adds
-    const k = this.k = Object.assign({ cash: 0, lives: 0, dmg: 1, reach: 1, fix: 1, fuel: 1, sell: .7, kit: [] }, perk); this.T = {}; for (const n in TOWERS) this.T[n] = Object.assign({}, TOWERS[n], { lv: TOWERS[n].lv.map((l) => Object.assign({}, l, { dmg: l.dmg * k.dmg, r: l.r * k.reach })) });
+    const k = this.k = Object.assign({ cash: 0, lives: 0, dmg: 1, reach: 1, fix: 1, fuel: 1, sell: .7, load: 0, pass: 0, kit: [] }, perk); this.T = {}; for (const n in TOWERS) this.T[n] = Object.assign({}, TOWERS[n], { lv: TOWERS[n].lv.map((l) => Object.assign({}, l, { dmg: l.dmg * k.dmg, r: l.r * k.reach })) });
     this.li = levelIndex; this.L = LEVELS[levelIndex] || levelIndex;      // a level of its own is fine too, see strength()
     this.emit = emit || (() => {}); this.seed = seed || 7; this.tough = tough || 1; this.hard = this.tough < 1 ? 0 : this.tough > 1.5 ? 3 : this.tough > 1 ? 2 : 1; this.budget = (this.L.budget || [])[this.hard] || 0; this.used = 0; this.most = 0; this.gone = [0, 0];
     this.roads = this.L.roads.map(buildRoad); for (const r of this.roads) { const p = r.pts, m = 4; if (this.L.rise) { const q = this.L.rise, a = []; for (const o of q.at) a.push(spotOn(r, o, a.length ? a[a.length - 1] + 4 : 0)); r.up = a; r.top = q.h; r.h = Float32Array.from(p, (_, i) => q.h * ease((i * r.step - a[0]) / (a[1] - a[0])) * (1 - ease((i * r.step - a[2]) / (a[3] - a[2])))); } if (this.L.bumps) { r.bumps = []; for (const o of this.L.bumps) r.bumps.push(spotOn(r, o, r.bumps.length ? r.bumps[r.bumps.length - 1] + 3 : 0)); } if (this.L.herd) { r.herd = []; for (const o of this.L.herd.at) r.herd.push(spotOn(r, o)); } r.k = new Float32Array(p.length); for (let i = m; i < p.length - m; i++) { const ax = p[i][0] - p[i - m][0], az = p[i][1] - p[i - m][1], bx = p[i + m][0] - p[i][0], bz = p[i + m][1] - p[i][1]; r.k[i] = atan2(ax * bz - az * bx, ax * bx + az * bz) / (m * r.step); } } this.kit = this.L.kit.concat(k.kit); this.cash = this.L.cash + k.cash; this.lives = this.full = this.L.lives + k.lives; this.extra = false; this.mark = null; this.throwT = 0; this.wave = 0; this.t = 0; this.power = 0;
@@ -296,7 +298,7 @@ class Game {
     for (const sd of D.boss ? [1] : this.rnd() < .5 ? [1, -1] : [-1, 1]) { let s = -D.len * .6; for (const o of this.foes) if (!o.dead && (o.road === road || (this.fork && o.s < this.fork)) && abs(o.lane - sd * u) < (o.D.wid + D.wid) / 2) s = min(s, o.s - (o.D.len + D.len) / 2 - .25); if (this.cop && this.cop.road === road) s = min(s, this.cop.s - 1.8 - D.len / 2); if (!best || s > best.s + .01) best = { s, lane: sd * u }; } return best;
   }
   spawn(kind, road, s, extra) {
-    const D = FOES[kind], w = this.wave - 1, over = max(0, this.wave - this.L.waves.length), grow = (D.boss ? 1 : 1 + w * .08 + (w > 6 ? (w - 6) * .1 : 0)) * Math.pow(1.13, over), hp = D.hp * grow * HARD[this.li] * this.tough, g = s === undefined ? this.enter(kind, road) : { s, lane: 0 };
+    const D = FOES[kind], w = this.wave - 1, over = max(0, this.wave - this.L.waves.length), grow = (D.boss ? 1 : 1 + w * .08 + (w > 6 ? (w - 6) * .1 : 0)) * Math.pow(OVER[0], over) * Math.pow(OVER[1], over * over), hp = D.hp * grow * HARD[this.li] * this.tough * (this.hard > 2 && SUPER[this.li] || 1), g = s === undefined ? this.enter(kind, road) : { s, lane: 0 };
     const e = Object.assign({ id: this.id++, kind, D, hp, max: hp, s: g.s, road, lane: g.lane, slope: 0, amp: 0, slow: 1, slowT: 0, burn: 0, burnT: 0, stun: 0, x: 0, z: 0, dx: 0, dz: 1, yaw: 0, y: 0, tilt: 0, hy: 0, roll: 0, rollV: 0, pit: 0, pitV: 0, flash: 0, dist: 0, tar: 0, soft: 1, v: 0, dead: false, heat: 0, safe: 0, rush: 0, bend: 0, mad: false, cap: 99 }, extra);
     e.want = e.lane; this.pose(e); e.yaw = atan2(e.dx, e.dz); this.foes.push(e); this.emit('spawn', e); return e;
   }
@@ -334,13 +336,14 @@ class Game {
   // ---- your two big moves
   hotDrop(x, z) {
     if (this.power < 40) return false; this.power -= 40; let e = null, near = 1.5; for (const o of this.foes) { const d = o.dead || o.s < 0 ? 99 : hypot(o.x - x, o.z - z) - max(o.D.wid, o.D.len * .8) * .5; if (d < near) { near = d; e = o; } } if (e) ({ x, z } = this.lead(null, e, .9)); this.emit('dropCalled', { x, z });      // a tap on a truck means this truck: the load needs a second to come down, so it aims where the truck will be
-    for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 1.9 * sqrt(i / 6) : 0, px = x + cos(a) * r, pz = z + sin(a) * r; this.calls.push({ t: this.t + .75 + i * .11, f: () => { this.splash(px, pz, 2.3, 120 + this.wave * 14, this.side.drop, true, 1.6, DROP); this.lightTar(px, pz, 2.3); this.emit('dropHit', { x: px, y: this.deck(px, pz), z: pz, i }); } }); }
+    for (let i = 0; i < 7 + this.k.load; i++) { const a = i * 2.4, r = i ? 1.9 * sqrt(i / 6) : 0, px = x + cos(a) * r, pz = z + sin(a) * r; this.calls.push({ t: this.t + .75 + i * .11, f: () => { this.splash(px, pz, 2.3, 120 + this.wave * 14, this.side.drop, true, 1.6, DROP); this.lightTar(px, pz, 2.3); this.emit('dropHit', { x: px, y: this.deck(px, pz), z: pz, i }); } }); }
     return true;
   }
   steamroll() {
     if (this.power < 100 || this.crusher) return false; this.power = 0; const ri = this.roads.length > 1 && this.foes.filter((e) => e.road).length > this.foes.length / 2 ? 1 : 0;
-    this.crusher = { road: ri, s: this.roads[ri].len, x: 0, z: 0, yaw: 0, roll: 0 }; this.emit('crusher', this.crusher); return true;
+    this.roller(ri, this.k.pass); this.emit('crusher', this.crusher); return true;
   }
+  roller(road, more) { this.crusher = { road, more, s: this.roads[road].len, x: 0, z: 0, yaw: 0, roll: 0 }; }
   // ---- one tick
   step(dt) {
     if (this.state === 'won' || this.state === 'lost') { this.t += dt; return; }
@@ -511,7 +514,7 @@ class Game {
   runCrusher(dt) {
     const c = this.crusher, r = this.roads[c.road]; const h = this.herd, go = h && h.go && c.s > h.s && c.s < h.s + 4 ? 0 : 7.5 * dt; c.s -= go; const p = at(r, c.s, A); c.x = p.x; c.z = p.z; c.y = hAt(r, c.s); c.tilt = r.h ? Math.atan((hAt(r, c.s - 1) - hAt(r, c.s + 1)) / 2) : 0; c.yaw = atan2(-p.dx, -p.dz); c.roll += go;
     for (const e of this.foes.slice()) if (!e.dead && hypot(e.x - c.x, e.z - c.z) < 1.9 + e.D.len * .3 && abs(e.y - c.y) < 1.5) { if (e.D.boss) { if (!e.rolled || this.t - e.rolled > 2) { e.rolled = this.t; e.stun = 1.2; this.knock(e, c.x, c.z, 4); this.emit('boom', { x: (e.x + c.x) / 2, y: .8 + c.y, z: (e.z + c.z) / 2, size: 1.8, kind: 'ram' }); this.hurt(e, e.max * .22, this.side.roll, true); } } else { this.side.roll.dealt += e.hp; this.kill(e, this.side.roll, true); } }
-    this.emit('crushMove', c); if (c.s < -5) { this.crusher = null; this.emit('crusherGone'); }
+    this.emit('crushMove', c); if (c.s < -5) { this.crusher = null; this.emit('crusherGone'); if (c.more && (this.foes.length || this.queue.length)) { this.roller(this.roads.length > 1 ? 1 - c.road : 0, c.more - 1); this.emit('pass', this.crusher); } }      // second pass: where there are two roads it takes the other one
   }
 }
 const A = {}, B = {}, C = {};
@@ -525,6 +528,6 @@ function strength(kind, lv, who, perk) {                               // who dr
   for (let i = 0; i < n; i++) { const e = g.spawn(foe, 0, g.roads[0].len / 2 - S.r - 1.5 - i * 3.6); e.D = Object.assign({}, e.D, { hit: null, floor: 0, v: 3.1 }); e.hp = e.max = 1e9; e.v = 3.1; }
   let on = 0, was = 0, idle = 0; for (let k = 0; k < 1500 && idle < 1.5; k++) { g.step(.04); if (g.foes.some(near)) { on += .04; idle = 0; was = 1; } else if (was) idle += .04; } return known[key] = [t.dealt / max(on, .1), t.dealt];
 }
-root.SIM = { hAt, stars, HARD, MARK, CALM, DROP, CREDIT, WORK, TOWERS, FOES, LEVELS, strength, Game, buildRoad, at, ROAD, SQ, clamp, lerp, wrap };
+root.SIM = { hAt, stars, HARD, SUPER, OVER, MARK, CALM, DROP, CREDIT, WORK, TOWERS, FOES, LEVELS, strength, Game, buildRoad, at, ROAD, SQ, clamp, lerp, wrap };
 if (typeof module !== 'undefined') module.exports = root.SIM;
 })(typeof window !== 'undefined' ? window : globalThis);
